@@ -4,14 +4,22 @@
 /// raid times into the runner's local zone read as UTC — the Mega Finale fault.
 /// Do not re-parse, do not re-format, do not "fix" the timezone.
 
-import { fetchJSON } from "../fetch";
+import { Effect, Schema } from "effect";
+import { HttpClientResponse } from "effect/http";
+import { get, readPage } from "../fetch";
 
 const FEED_URL = "https://leekduck.com/feeds/events.json";
 const EVENTS_PAGE = "https://leekduck.com/events/";
-const UA =
-  "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36";
 
-type FeedDates = Map<string, { start: string | null; end: string | null }>;
+const decodeFeed = HttpClientResponse.schemaBodyJson(
+  Schema.Array(
+    Schema.Struct({
+      eventID: Schema.optionalKey(Schema.String),
+      start: Schema.optionalKey(Schema.NullOr(Schema.String)),
+      end: Schema.optionalKey(Schema.NullOr(Schema.String)),
+    }),
+  ),
+);
 
 export type EventEntry = {
   eventID: string;
@@ -25,11 +33,13 @@ export type EventEntry = {
   extraData: null;
 };
 
-export async function scrapeEvents(): Promise<EventEntry[]> {
-  const dates = await loadFeedDates();
-
-  const res = await fetch(EVENTS_PAGE, { headers: { "user-agent": UA } });
-  if (!res.ok) throw new Error(`events page -> HTTP ${res.status}`);
+export const scrapeEvents = Effect.gen(function* () {
+  const response = yield* get(
+    FEED_URL,
+    "Mozilla/5.0 (compatible; ScrapedDuck/1.0)",
+  );
+  const feed = yield* decodeFeed(response);
+  const dates = new Map(feed.map((event) => [event.eventID, event]));
 
   // One card per <a class="event-item-link">; children fill it in document
   // order. `current` is null outside any card, so stray matches are dropped.
@@ -78,7 +88,7 @@ export async function scrapeEvents(): Promise<EventEntry[]> {
       },
     });
 
-  await rewriter.transform(res).arrayBuffer();
+  yield* readPage(EVENTS_PAGE, rewriter);
 
   // The page lists each event under both "current" and "upcoming"; the old
   // scraper deduped by eventID and merged the date fields. Same here: first
@@ -89,7 +99,7 @@ export async function scrapeEvents(): Promise<EventEntry[]> {
     if (slug && !seen.has(slug)) seen.set(slug, card);
   }
 
-  return Array.from(seen.entries()).flatMap(([slug, card]) => {
+  return Array.from(seen.entries()).flatMap<EventEntry>(([slug, card]) => {
     const d = dates.get(slug);
     return [
       {
@@ -106,7 +116,7 @@ export async function scrapeEvents(): Promise<EventEntry[]> {
       },
     ];
   });
-}
+});
 
 function eventTypeFrom(classList: string): string {
   return classList
@@ -114,19 +124,6 @@ function eventTypeFrom(classList: string): string {
     .replace("skeleton-loading", "")
     .trim()
     .replace("é", "e");
-}
-
-async function loadFeedDates(): Promise<FeedDates> {
-  const feed = await fetchJSON<
-    { eventID?: string; start?: string; end?: string }[]
-  >(FEED_URL);
-  const map: FeedDates = new Map();
-  for (const e of feed) {
-    if (e.eventID) {
-      map.set(e.eventID, { start: e.start ?? null, end: e.end ?? null });
-    }
-  }
-  return map;
 }
 
 function fixImage(src: string): string {

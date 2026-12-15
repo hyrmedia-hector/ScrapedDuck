@@ -2,6 +2,9 @@
 /// .grid; HTMLRewriter streams in document order, so an h2.header sets the
 /// current tier and the cards that follow take it.
 
+import { Effect } from "effect";
+import { readPage } from "../fetch";
+
 const TIER_MAP: Record<string, string> = {
   "1": "1-Star Raids",
   "3": "3-Star Raids",
@@ -22,20 +25,12 @@ type Boss = {
   image: string;
 };
 
-const UA =
-  "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36";
-
 /// jsdom resolved relative img srcs against the page URL; HTMLRewriter hands
 /// back the raw attribute, so absolutize to keep the published shape identical.
 const absolute = (src: string): string =>
   src.startsWith("/") ? `https://leekduck.com${src}` : src;
 
-export async function scrapeRaidBosses(): Promise<Boss[] | null> {
-  const res = await fetch("https://leekduck.com/raid-bosses/", {
-    headers: { "user-agent": UA },
-  });
-  if (!res.ok) return null;
-
+export const scrapeRaidBosses = Effect.gen(function* () {
   const bosses: Boss[] = [];
   let tier = "";
   let boss: Boss | null = null;
@@ -159,8 +154,8 @@ export async function scrapeRaidBosses(): Promise<Boss[] | null> {
       },
     );
 
-  await rewriter.transform(res).arrayBuffer();
+  yield* readPage("https://leekduck.com/raid-bosses/", rewriter);
   flushCP();
   bosses.forEach((b) => (b.name = b.name.trim()));
   return bosses;
-}
+});

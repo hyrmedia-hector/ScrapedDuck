@@ -15,6 +15,20 @@ through our own API. Replaces the GitHub Actions + `data` branch pipeline.
 
 `events` `raids` `eggs` `research` `rocket-lineups` `promo-codes`
 
+## Local checks
+
+Run these commands in the `worker` directory.
+
+```sh
+npm install
+npm run check
+npm test
+```
+
+Wrangler builds the Worker in dry-run mode. Miniflare runs the tests with
+local KV storage and sample responses. The tests do not deploy the Worker
+or send requests to Leek Duck.
+
 ## Deploy
 
 ```
