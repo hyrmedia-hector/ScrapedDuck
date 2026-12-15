@@ -1,0 +1,109 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { convertV4MiniflareOptions, Miniflare, Response } from "miniflare";
+
+const start = "2026-10-26T18:00:00-04:00";
+const end = "2026-10-26T19:00:00-04:00";
+const fixtures = {
+  "/feeds/events.json": JSON.stringify([{ eventID: "raid-hour", start, end }]),
+  "/events/": `<div class="events-list">
+    <a class="event-item-link" href="/events/raid-hour/">
+      <div class="event-item-wrapper raid-hour"><p>Raid Hour</p><h2>Kyogre</h2></div>
+    </a>
+    <a class="event-item-link" href="/events/raid-hour/"><h2>Duplicate</h2></a>
+  </div>`,
+  "/raid-bosses/": `<h2 class="header" data-tier="5"></h2>
+    <div class="grid"><div class="card"><p class="name">Kyogre</p></div></div>`,
+  "/eggs/": `<div class="egg-grid"><div class="pokemon-card"><p class="name">Pichu</p></div></div>`,
+  "/research/": `<div class="task-category"><h2>Event Tasks</h2>
+    <div class="task-list"><div class="task-item">
+      <p class="task-text">Win a raid</p><div class="reward"></div>
+    </div></div></div>`,
+  "/rocket-lineups/": `<div class="rocket-profile"><p class="name">Cliff</p></div>`,
+  "/promo-codes/": `<a href="https://store.pokemongo.com/offer-redemption?passcode=CODE">Redeem</a>`,
+};
+
+async function setup(t, overrides = {}) {
+  const calls = [];
+  const worker = new Miniflare(
+    convertV4MiniflareOptions({
+      cf: false,
+      modules: true,
+      scriptPath: ".wrangler/test/index.js",
+      compatibilityDate: "2026-08-01",
+      kvNamespaces: ["DATA"],
+      bindings: { REFRESH_TOKEN: "test-token" },
+      outboundService(request) {
+        const path = new URL(request.url).pathname;
+        calls.push(path);
+        return overrides[path] ?? new Response(fixtures[path]);
+      },
+    }),
+  );
+  t.after(() => worker.dispose());
+  const { DATA } = await worker.getBindings();
+  const entry = await worker.getWorker();
+  return {
+    calls,
+    cache: DATA,
+    request: (path, init) => worker.dispatchFetch(`https://test.local${path}`, init),
+    async schedule() {
+      const result = await entry.scheduled({ cron: "*/10 * * * *" });
+      assert.equal(result.outcome, "ok");
+    },
+  };
+}
+
+test("a scheduled run scrapes all six sources and preserves event times", async (t) => {
+  const { calls, cache, schedule, request } = await setup(t);
+  await schedule();
+  assert.deepEqual(calls.sort(), Object.keys(fixtures).sort());
+  const events = await cache.get("events", "json");
+  assert.equal(events.length, 1);
+  assert.equal(events[0].name, "Kyogre");
+  assert.equal(events[0].start, start);
+  assert.equal(events[0].end, end);
+  assert.equal((await cache.get("raids", "json"))[0].tier, "5-Star Raids");
+  assert.equal((await cache.get("eggs", "json"))[0].name, "Pichu");
+  assert.equal((await cache.get("research", "json")).tasks[0].text, "Win a raid");
+  assert.equal((await cache.get("rocket-lineups", "json"))[0].name, "Cliff");
+  assert.equal((await cache.get("promo-codes", "json"))[0].code, "CODE");
+
+  const response = await request("/events.json?pretty");
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get("access-control-allow-origin"), "*");
+  assert.equal(response.headers.get("cache-control"), "public, max-age=300");
+  assert.equal(await response.text(), JSON.stringify(events, null, 4));
+});
+
+test("failed sources keep their old values while other scrapes finish", async (t) => {
+  const { cache, schedule } = await setup(t, {
+    "/feeds/events.json": new Response('[{"eventID":"raid-hour","start":5}]'),
+    "/raid-bosses/": new Response("unavailable", { status: 503 }),
+    "/promo-codes/": new Response("<p>No codes</p>"),
+  });
+  const failed = ["events", "raids", "promo-codes"];
+  for (const source of failed) await cache.put(source, '["old"]');
+  await schedule();
+  for (const source of failed) assert.equal(await cache.get(source), '["old"]');
+  assert.equal((await cache.get("eggs", "json"))[0].name, "Pichu");
+});
+
+test("only an authorized request can start a single refresh", async (t) => {
+  const { calls, cache, request } = await setup(t);
+  assert.equal((await request("/eggs")).status, 503);
+  assert.equal((await request("/constructor")).status, 404);
+  assert.equal((await request("/eggs/refresh", { method: "POST" })).status, 401);
+  assert.deepEqual(calls, []);
+
+  const result = await request("/eggs/refresh", {
+    method: "POST",
+    headers: { authorization: "Bearer test-token" },
+  });
+  assert.equal(result.status, 202);
+  assert.deepEqual(await result.json(), { started: "eggs" });
+  await t.waitFor(async () => {
+    assert.equal((await cache.get("eggs", "json"))?.[0].name, "Pichu");
+  });
+  assert.deepEqual(calls, ["/eggs/"]);
+});

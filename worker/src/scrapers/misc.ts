@@ -2,18 +2,13 @@
 /// pages/research.js, pages/rocketLineups.js, pages/promoCodes.js. All are
 /// class-driven scrapes; output shapes match the existing JSON files exactly.
 
-const UA =
-  "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36";
+import { Data, Effect } from "effect";
+import { readPage } from "../fetch";
 
 /// jsdom resolved relative img srcs against the page URL; HTMLRewriter hands
 /// back the raw attribute, so absolutize to keep the published shape identical.
 const absolute = (src: string): string =>
   src.startsWith("/") ? `https://leekduck.com${src}` : src;
-
-async function fetchPage(url: string): Promise<Response | null> {
-  const res = await fetch(url, { headers: { "user-agent": UA } });
-  return res.ok ? res : null;
-}
 
 // ---------------------------------------------------------------- eggs
 
@@ -29,10 +24,7 @@ type Egg = {
   rarity: number;
 };
 
-export async function scrapeEggs(): Promise<Egg[] | null> {
-  const res = await fetchPage("https://leekduck.com/eggs/");
-  if (!res) return null;
-
+export const scrapeEggs = Effect.gen(function* () {
   const eggs: Egg[] = [];
   let headerText = "";
   let eggType = "";
@@ -119,11 +111,11 @@ export async function scrapeEggs(): Promise<Egg[] | null> {
       },
     });
 
-  await rewriter.transform(res).arrayBuffer();
+  yield* readPage("https://leekduck.com/eggs/", rewriter);
   flushCP();
   eggs.forEach((e) => (e.name = e.name.trim()));
   return eggs;
-}
+});
 
 // ---------------------------------------------------------------- research
 
@@ -161,10 +153,7 @@ const TASK_TYPE: Record<string, string> = {
   "Sponsored Tasks": "sponsored",
 };
 
-export async function scrapeResearch(): Promise<ResearchOutput | null> {
-  const res = await fetchPage("https://leekduck.com/research/");
-  if (!res) return null;
-
+export const scrapeResearch = Effect.gen(function* () {
   let breakthrough: ResearchOutput["breakthrough"] = null;
   let breakthroughCur: { name: string; image: string; canBeShiny: boolean } | null = null;
   const tasks: ResearchTask[] = [];
@@ -344,10 +333,10 @@ export async function scrapeResearch(): Promise<ResearchOutput | null> {
   // plus a final sweep below.
   void flushReward;
 
-  await rewriter.transform(res).arrayBuffer();
+  yield* readPage("https://leekduck.com/research/", rewriter);
   flushTask();
   return { breakthrough, tasks };
-}
+});
 
 // ---------------------------------------------------------------- rocket lineups
 
@@ -368,10 +357,7 @@ type RocketLineup = {
   thirdPokemon: RocketPokemon[];
 };
 
-export async function scrapeRocketLineups(): Promise<RocketLineup[] | null> {
-  const res = await fetchPage("https://leekduck.com/rocket-lineups/");
-  if (!res) return null;
-
+export const scrapeRocketLineups = Effect.gen(function* () {
   const lineups: RocketLineup[] = [];
   let lineup: RocketLineup | null = null;
   let nameText = "";
@@ -485,21 +471,20 @@ export async function scrapeRocketLineups(): Promise<RocketLineup[] | null> {
       },
     });
 
-  await rewriter.transform(res).arrayBuffer();
+  yield* readPage("https://leekduck.com/rocket-lineups/", rewriter);
   flushPokemon();
   flushSlot();
 
   return lineups;
-}
+});
 
 // ---------------------------------------------------------------- promo codes
 
 type PromoCode = { code: string; rewards: string; link: string };
 
-export async function scrapePromoCodes(): Promise<PromoCode[] | null> {
-  const res = await fetchPage("https://leekduck.com/promo-codes/");
-  if (!res) return null;
+class NoPromoCodes extends Data.TaggedError("NoPromoCodes") {}
 
+export const scrapePromoCodes = Effect.gen(function* () {
   const codes: PromoCode[] = [];
 
   const rewriter = new HTMLRewriter()
@@ -513,6 +498,7 @@ export async function scrapePromoCodes(): Promise<PromoCode[] | null> {
       },
     });
 
-  await rewriter.transform(res).arrayBuffer();
-  return codes.length > 0 ? codes : null;
-}
+  yield* readPage("https://leekduck.com/promo-codes/", rewriter);
+  if (codes.length === 0) return yield* new NoPromoCodes();
+  return codes;
+});
