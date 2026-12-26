@@ -89,6 +89,42 @@ test("failed sources keep their old values while other scrapes finish", async (t
   assert.equal((await cache.get("eggs", "json"))[0].name, "Pichu");
 });
 
+test("research rewards keep their names, quantities, combat power and shiny flag", async (t) => {
+  const { cache, schedule } = await setup(t, {
+    "/research/": new Response(`<div class="task-category"><h2>Catching Tasks</h2>
+      <ul class="task-list"><li class="task-item">
+        <span class="task-text"><span>Catch 5 Pokémon</span></span>
+        <ul class="reward-list">
+          <li class="reward" data-reward-type="encounter">
+            <span class="reward-bubble"><img class="reward-image" src="/chansey.png">
+              <span class="shiny-badge"><svg class="shiny-icon"></svg></span></span>
+            <span class="reward-label"><span>Chansey</span></span>
+            <span class="cp-values"><span class="max-cp"><div>Max CP</div> 763 </span>
+              <span class="min-cp"><div>Min CP</div> 717 </span></span>
+          </li>
+          <li class="reward" data-reward-type="stardust">
+            <span class="reward-label"><span>1,000 Stardust</span></span>
+          </li>
+          <li class="reward" data-reward-type="resource">
+            <span class="reward-label">Poké Ball <span>×5</span></span>
+          </li>
+        </ul>
+      </li></ul></div>`),
+  });
+  await schedule();
+  assert.deepEqual((await cache.get("research", "json")).tasks[0].rewards, [
+    {
+      type: "encounter",
+      name: "Chansey",
+      image: "https://leekduck.com/chansey.png",
+      canBeShiny: true,
+      combatPower: { min: 717, max: 763 },
+    },
+    { type: "stardust", name: "1,000 Stardust", image: "", quantity: "1,000" },
+    { type: "resource", name: "Poké Ball ×5", image: "", quantity: "5" },
+  ]);
+});
+
 test("only an authorized request can start a single refresh", async (t) => {
   const { calls, cache, request } = await setup(t);
   assert.equal((await request("/eggs")).status, 503);

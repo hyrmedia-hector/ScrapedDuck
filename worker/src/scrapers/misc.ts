@@ -165,7 +165,6 @@ export const scrapeResearch = Effect.gen(function* () {
   let minCP = "";
   let maxCP = "";
   let cpSide: "min" | "max" | null = null;
-  let isEncounter = false;
 
   const parseInt10 = (s: string): number => {
     const n = parseInt(s.replace(/[^0-9]/g, ""), 10);
@@ -187,11 +186,6 @@ export const scrapeResearch = Effect.gen(function* () {
     rewards.length = 0;
     taskText = "";
     taskType = "";
-  };
-
-  const flushReward = () => {
-    if (!isEncounter) return; // reward was already pushed on element end
-    isEncounter = false;
   };
 
   const rewriter = new HTMLRewriter()
@@ -264,21 +258,30 @@ export const scrapeResearch = Effect.gen(function* () {
         label = "";
         minCP = "";
         maxCP = "";
-        if (kind === "encounter") {
-          isEncounter = true;
-          rewards.push({
-            type: "encounter",
-            name: "",
-            image: "",
-            canBeShiny: false,
-            combatPower: { min: -1, max: -1 },
-          });
-        } else {
-          rewards.push({ type: kind, name: "", image: "", quantity: "" });
-        }
+        const reward: Reward =
+          kind === "encounter"
+            ? {
+                type: "encounter",
+                name: "",
+                image: "",
+                canBeShiny: false,
+                combatPower: { min: -1, max: -1 },
+              }
+            : { type: kind, name: "", image: "", quantity: "" };
+        rewards.push(reward);
+        el.onEndTag(() => {
+          reward.name = label.replace(/\s+/g, " ").trim();
+          if (isEncounterReward(reward)) {
+            reward.combatPower = { min: parseInt10(minCP), max: parseInt10(maxCP) };
+          } else {
+            // Labels read "200 Stardust" or "Stardust ×200".
+            const quantity = /^(\d[\d,]*)|×\s*(\d[\d,]*)$/.exec(reward.name);
+            reward.quantity = quantity?.[1] ?? quantity?.[2] ?? "";
+          }
+        });
       },
     })
-    .on(".task-category > .task-list > .task-item .reward .reward-label > span", {
+    .on(".task-category > .task-list > .task-item .reward .reward-label", {
       text(t) {
         label += t.text;
       },
@@ -293,7 +296,7 @@ export const scrapeResearch = Effect.gen(function* () {
       },
     )
     .on(
-      ".task-category > .task-list > .task-item .reward .reward-bubble > .shiny-icon",
+      ".task-category > .task-list > .task-item .reward .reward-bubble .shiny-icon",
       {
         element() {
           const last = rewards[rewards.length - 1];
@@ -325,13 +328,6 @@ export const scrapeResearch = Effect.gen(function* () {
         },
       },
     );
-
-  // Reward end-of-element: finalize name/quantity/CP on the last reward when the
-  // .reward div closes.
-  // HTMLRewriter has no per-selector onEndTag for arbitrary depth beyond element(),
-  // so rewards are finalized when the NEXT reward or task starts (flush paths) —
-  // plus a final sweep below.
-  void flushReward;
 
   yield* readPage("https://leekduck.com/research/", rewriter);
   flushTask();
