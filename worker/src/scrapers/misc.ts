@@ -414,8 +414,8 @@ export const scrapeRocketLineups = Effect.gen(function* () {
           if (!lineup) return;
           flushPokemon();
           flushSlot();
-          // Scraped text contains non-breaking spaces, hence the regex replace.
-          lineup.name = nameText.replace(/\s+/g, " ").trim();
+          // HTMLRewriter does not decode entities, so &nbsp; arrives as text.
+          lineup.name = nameText.replace(/(?:\s|&nbsp;)+/g, " ").trim();
           lineup.title = titleText.trim();
           lineup.type = typeSrc.replace(".png", "").split("/").pop()?.toLowerCase() ?? "";
           lineup = null;

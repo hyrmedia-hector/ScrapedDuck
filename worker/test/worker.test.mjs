@@ -182,6 +182,16 @@ test("every Rocket profile keeps its last slot", async (t) => {
   );
 });
 
+test("a Rocket lineup name has plain spaces", async (t) => {
+  const { cache, schedule } = await setup(t, {
+    "/rocket-lineups/": new Response(`<div class="rocket-profile">
+      <div class="name">Fire-type  Female&nbsp;Grunt </div></div>`),
+  });
+  await schedule();
+  const [lineup] = await cache.get("rocket-lineups", "json");
+  assert.equal(lineup.name, "Fire-type Female Grunt");
+});
+
 test("a successful page that is not the source page keeps the old values", async (t) => {
   const paths = Object.keys(fixtures).filter((path) => !path.startsWith("/feeds/"));
   const maintenance = "<html><body><h1>Down for maintenance</h1></body></html>";
