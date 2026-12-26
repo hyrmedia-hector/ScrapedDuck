@@ -1,5 +1,6 @@
 const fsp = require('fs').promises;
 const { JSDOM } = require('jsdom');
+const { findBackup } = require('../../utils');
 
 async function get(url, id, bkp) {
     try {
@@ -27,12 +28,9 @@ async function get(url, id, bkp) {
         }
     } catch (err) {
         console.error(err);
-        for (var i = 0; i < bkp.length; i++) {
-            if (bkp[i].eventID == id && bkp[i].extraData != null) {
-                if ('raidhour' in bkp[i].extraData) {
-                    await fsp.writeFile(`files/temp/${id}.json`, JSON.stringify({ id: id, type: "raid-hour", data: bkp[i].extraData.raidhour.data }));
-                }
-            }
+        var backup = findBackup(bkp, id, 'raidhour');
+        if (backup) {
+            await fsp.writeFile(`files/temp/${id}.json`, JSON.stringify({ id: id, type: "raid-hour", data: backup }));
         }
     }
 }

@@ -1,5 +1,6 @@
 const fsp = require('fs').promises;
 const { JSDOM } = require('jsdom');
+const { findBackup } = require('../../utils');
 
 /**
  * Create temporary json file (<event-id>_generic.json) for each event with generic event data.
@@ -34,13 +35,9 @@ async function get(url, id, bkp) {
     } catch (err) {
         console.error(err);
         // on error, go through backup data and search for matching event to use backup data as fallback
-        for (var i = 0; i < bkp.length; i++) {
-            if (bkp[i].eventID == id && bkp[i].extraData != null) {
-                // if there are generic data in backup data -> use these data instead for temporary json file
-                if ('generic' in bkp[i].extraData) {
-                    await fsp.writeFile(`files/temp/${id}_generic.json`, JSON.stringify({ id: id, type: "generic", data: bkp[i].extraData.generic.data }));
-                }
-            }
+        var backup = findBackup(bkp, id, 'generic');
+        if (backup) {
+            await fsp.writeFile(`files/temp/${id}_generic.json`, JSON.stringify({ id: id, type: "generic", data: backup }));
         }
     }
 }
