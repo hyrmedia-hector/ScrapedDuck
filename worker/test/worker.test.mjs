@@ -65,7 +65,9 @@ test("a scheduled run scrapes all six sources and preserves event times", async 
   assert.equal(events[0].end, end);
   assert.equal((await cache.get("raids", "json"))[0].tier, "5-Star Raids");
   assert.equal((await cache.get("eggs", "json"))[0].name, "Pichu");
-  assert.equal((await cache.get("research", "json")).tasks[0].text, "Win a raid");
+  const [task] = (await cache.get("research", "json")).tasks;
+  assert.equal(task.text, "Win a raid");
+  assert.equal(task.type, "event");
   assert.equal((await cache.get("rocket-lineups", "json"))[0].name, "Cliff");
   assert.equal((await cache.get("promo-codes", "json"))[0].code, "CODE");
 
@@ -123,6 +125,35 @@ test("research rewards keep their names, quantities, combat power and shiny flag
     { type: "stardust", name: "1,000 Stardust", image: "", quantity: "1,000" },
     { type: "resource", name: "Poké Ball ×5", image: "", quantity: "5" },
   ]);
+});
+
+test("research tasks keep the category that contains them", async (t) => {
+  const task = (text) => `<li class="task-item"><span class="task-text">${text}</span>
+    <ul class="reward-list"><li class="reward"></li></ul></li>`;
+  const { cache, schedule } = await setup(t, {
+    "/research/": new Response(`
+      <div class="task-category event-field-research"><h2>
+        Winter Holiday Tasks
+      </h2><ul class="task-list">${task("Hatch an Egg")}${task("Win a raid")}</ul></div>
+      <div class="task-category"><h2>Event Tasks</h2>
+        <ul class="task-list">${task("Make a friend")}</ul></div>
+      <div class="task-category"><h2>Exploring Tasks</h2>
+        <ul class="task-list">${task("Hatch an Egg")}${task("Hatch an Egg")}</ul></div>
+      <div class="task-category"><h2>Unlisted Tasks</h2>
+        <ul class="task-list">${task("Take a snapshot")}</ul></div>`),
+  });
+  await schedule();
+  const { tasks } = await cache.get("research", "json");
+  assert.deepEqual(
+    tasks.map((task) => [task.type, task.text, task.rewards.length]),
+    [
+      ["event", "Hatch an Egg", 1],
+      ["event", "Win a raid", 1],
+      ["event", "Make a friend", 1],
+      ["explore", "Hatch an Egg", 2],
+      ["", "Take a snapshot", 1],
+    ],
+  );
 });
 
 test("only an authorized request can start a single refresh", async (t) => {

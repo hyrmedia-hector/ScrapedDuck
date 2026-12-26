@@ -185,7 +185,6 @@ export const scrapeResearch = Effect.gen(function* () {
     }
     rewards.length = 0;
     taskText = "";
-    taskType = "";
   };
 
   const rewriter = new HTMLRewriter()
@@ -230,12 +229,19 @@ export const scrapeResearch = Effect.gen(function* () {
         },
       },
     )
-    // Task categories
+    // Task categories. Event sections carry a class because their heading is
+    // the event name, for example "Winter Holiday 2026 Tasks".
+    .on(".task-category", {
+      element(el) {
+        const classes = (el.getAttribute("class") ?? "").split(/\s+/);
+        taskType = classes.includes("event-field-research") ? "event" : "";
+        categoryHeader = "";
+      },
+    })
     .on(".task-category > h2", {
       element(el) {
         el.onEndTag(() => {
-          taskType = TASK_TYPE[categoryHeader.trim()] ?? "";
-          categoryHeader = "";
+          taskType = TASK_TYPE[categoryHeader.trim()] ?? taskType;
         });
       },
       text(t) {
@@ -243,8 +249,8 @@ export const scrapeResearch = Effect.gen(function* () {
       },
     })
     .on(".task-category > .task-list > .task-item", {
-      element() {
-        flushTask();
+      element(el) {
+        el.onEndTag(flushTask);
       },
     })
     .on(".task-category > .task-list > .task-item > .task-text", {
@@ -330,7 +336,6 @@ export const scrapeResearch = Effect.gen(function* () {
     );
 
   yield* readPage("https://leekduck.com/research/", rewriter);
-  flushTask();
   return { breakthrough, tasks };
 });
 
