@@ -156,6 +156,32 @@ test("research tasks keep the category that contains them", async (t) => {
   );
 });
 
+test("every Rocket profile keeps its last slot", async (t) => {
+  const slot = (name) =>
+    `<div class="slot"><div class="shadow-pokemon" data-pokemon="${name}"></div></div>`;
+  const { cache, schedule } = await setup(t, {
+    "/rocket-lineups/": new Response(`
+      <div class="rocket-profile"><p class="name">Cliff</p>
+        ${slot("Aerodactyl")}${slot("Machamp")}${slot("Tyranitar")}</div>
+      <div class="rocket-profile"><p class="name">Arlo</p>
+        ${slot("Scyther")}${slot("Gyarados")}${slot("Dragonite")}</div>`),
+  });
+  await schedule();
+  const names = (list) => list.map((pokemon) => pokemon.name);
+  assert.deepEqual(
+    (await cache.get("rocket-lineups", "json")).map((lineup) => [
+      lineup.name,
+      names(lineup.firstPokemon),
+      names(lineup.secondPokemon),
+      names(lineup.thirdPokemon),
+    ]),
+    [
+      ["Cliff", ["Aerodactyl"], ["Machamp"], ["Tyranitar"]],
+      ["Arlo", ["Scyther"], ["Gyarados"], ["Dragonite"]],
+    ],
+  );
+});
+
 test("only an authorized request can start a single refresh", async (t) => {
   const { calls, cache, request } = await setup(t);
   assert.equal((await request("/eggs")).status, 503);

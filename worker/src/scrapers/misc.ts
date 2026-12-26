@@ -388,10 +388,6 @@ export const scrapeRocketLineups = Effect.gen(function* () {
   const rewriter = new HTMLRewriter()
     .on(".rocket-profile", {
       element(el) {
-        if (lineup) {
-          flushPokemon();
-          flushSlot();
-        }
         lineup = {
           name: "",
           title: "",
@@ -414,9 +410,7 @@ export const scrapeRocketLineups = Effect.gen(function* () {
           lineup.name = nameText.replace(/\s+/g, " ").trim();
           lineup.title = titleText.trim();
           lineup.type = typeSrc.replace(".png", "").split("/").pop()?.toLowerCase() ?? "";
-          nameText = "";
-          titleText = "";
-          typeSrc = "";
+          lineup = null;
         });
       },
     })
@@ -473,9 +467,6 @@ export const scrapeRocketLineups = Effect.gen(function* () {
     });
 
   yield* readPage("https://leekduck.com/rocket-lineups/", rewriter);
-  flushPokemon();
-  flushSlot();
-
   return lineups;
 });
 
