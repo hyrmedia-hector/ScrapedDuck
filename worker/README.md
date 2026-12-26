@@ -9,7 +9,8 @@ through our own API. Replaces the GitHub Actions + `data` branch pipeline.
   fetch handler serves `GET /:source` (+ `.json` suffix allowed, `?pretty`).
 - `src/scrapers/` — HTMLRewriter ports of the old jsdom scrapers.
 - On any scrape failure the previous KV value is left untouched: a scrape
-  error never blanks the API.
+  error never blanks the API. A page without the source's own elements, such
+  as a 200 maintenance page, is a failure too.
 
 ## Sources
 

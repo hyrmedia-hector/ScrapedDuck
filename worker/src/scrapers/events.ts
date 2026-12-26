@@ -88,7 +88,7 @@ export const scrapeEvents = Effect.gen(function* () {
       },
     });
 
-  yield* readPage(EVENTS_PAGE, rewriter);
+  yield* readPage(EVENTS_PAGE, "div.events-list", rewriter);
 
   // The page lists each event under both "current" and "upcoming"; the old
   // scraper deduped by eventID and merged the date fields. Same here: first

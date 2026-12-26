@@ -154,7 +154,11 @@ export const scrapeRaidBosses = Effect.gen(function* () {
       },
     );
 
-  yield* readPage("https://leekduck.com/raid-bosses/", rewriter);
+  yield* readPage(
+    "https://leekduck.com/raid-bosses/",
+    ".raid-bosses, div.grid div.card",
+    rewriter,
+  );
   flushCP();
   bosses.forEach((b) => (b.name = b.name.trim()));
   return bosses;

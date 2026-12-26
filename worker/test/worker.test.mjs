@@ -182,6 +182,44 @@ test("every Rocket profile keeps its last slot", async (t) => {
   );
 });
 
+test("a successful page that is not the source page keeps the old values", async (t) => {
+  const paths = Object.keys(fixtures).filter((path) => !path.startsWith("/feeds/"));
+  const maintenance = "<html><body><h1>Down for maintenance</h1></body></html>";
+  const { cache, schedule } = await setup(
+    t,
+    Object.fromEntries(paths.map((path) => [path, new Response(maintenance)])),
+  );
+  const sources = paths.map((path) => path.replaceAll("/", ""))
+    .map((path) => (path === "raid-bosses" ? "raids" : path));
+  for (const source of sources) await cache.put(source, '["old"]');
+  await schedule();
+  const stored = {};
+  for (const source of sources) stored[source] = await cache.get(source, "json");
+  assert.deepEqual(
+    stored,
+    Object.fromEntries(sources.map((source) => [source, ["old"]])),
+  );
+});
+
+test("a source page that lists nothing publishes an empty result", async (t) => {
+  const { cache, schedule } = await setup(t, {
+    "/events/": new Response('<div class="events-list current-events"></div>'),
+    "/raid-bosses/": new Response('<div class="raid-bosses"></div>'),
+    "/eggs/": new Response('<ul class="egg-grid"></ul>'),
+    "/research/": new Response('<div class="field-research-wrapper"></div>'),
+    "/rocket-lineups/": new Response('<div class="rocket-lineups"></div>'),
+  });
+  for (const source of ["events", "raids", "eggs", "research", "rocket-lineups"])
+    await cache.put(source, '["old"]');
+  await schedule();
+  for (const source of ["events", "raids", "eggs", "rocket-lineups"])
+    assert.equal(await cache.get(source), "[]", source);
+  assert.deepEqual(await cache.get("research", "json"), {
+    breakthrough: null,
+    tasks: [],
+  });
+});
+
 test("only an authorized request can start a single refresh", async (t) => {
   const { calls, cache, request } = await setup(t);
   assert.equal((await request("/eggs")).status, 503);

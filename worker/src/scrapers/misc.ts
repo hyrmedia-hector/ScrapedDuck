@@ -111,7 +111,11 @@ export const scrapeEggs = Effect.gen(function* () {
       },
     });
 
-  yield* readPage("https://leekduck.com/eggs/", rewriter);
+  yield* readPage(
+    "https://leekduck.com/eggs/",
+    ".egg-grid",
+    rewriter,
+  );
   flushCP();
   eggs.forEach((e) => (e.name = e.name.trim()));
   return eggs;
@@ -335,7 +339,11 @@ export const scrapeResearch = Effect.gen(function* () {
       },
     );
 
-  yield* readPage("https://leekduck.com/research/", rewriter);
+  yield* readPage(
+    "https://leekduck.com/research/",
+    ".field-research-wrapper, .task-category",
+    rewriter,
+  );
   return { breakthrough, tasks };
 });
 
@@ -466,7 +474,11 @@ export const scrapeRocketLineups = Effect.gen(function* () {
       },
     });
 
-  yield* readPage("https://leekduck.com/rocket-lineups/", rewriter);
+  yield* readPage(
+    "https://leekduck.com/rocket-lineups/",
+    ".rocket-lineups, .rocket-profile",
+    rewriter,
+  );
   return lineups;
 });
 
@@ -490,7 +502,11 @@ export const scrapePromoCodes = Effect.gen(function* () {
       },
     });
 
-  yield* readPage("https://leekduck.com/promo-codes/", rewriter);
+  yield* readPage(
+    "https://leekduck.com/promo-codes/",
+    "a[href*='store.pokemongo.com/offer-redemption']",
+    rewriter,
+  );
   if (codes.length === 0) return yield* new NoPromoCodes();
   return codes;
 });
