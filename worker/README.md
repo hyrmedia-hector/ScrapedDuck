@@ -21,9 +21,9 @@ through our own API. Replaces the GitHub Actions + `data` branch pipeline.
 Run these commands in the `worker` directory.
 
 ```sh
-npm install
-npm run check
-npm test
+pnpm install --frozen-lockfile
+pnpm run check
+pnpm test
 ```
 
 Wrangler builds the Worker in dry-run mode. Miniflare runs the tests with
@@ -33,8 +33,8 @@ or send requests to Leek Duck.
 ## Deploy
 
 ```
-npx wrangler kv namespace create DATA   # paste the id into wrangler.jsonc
-npx wrangler deploy
+pnpm exec wrangler kv namespace create DATA   # paste the id into wrangler.jsonc
+pnpm exec wrangler deploy
 ```
 
 Serves at `https://api.scrapeduck.hyrmedia.app` — a custom domain on the

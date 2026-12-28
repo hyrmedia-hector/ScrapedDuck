@@ -27,7 +27,7 @@ type Source = keyof typeof SCRAPERS;
 const isSource = (s: string): s is Source => Object.hasOwn(SCRAPERS, s);
 const SOURCES = Object.keys(SCRAPERS).filter(isSource);
 
-/// Set with: npx wrangler secret put REFRESH_TOKEN
+/// Set with: pnpm exec wrangler secret put REFRESH_TOKEN
 const authorized = (request: Request, env: Env): boolean => {
   const token = env.REFRESH_TOKEN;
   if (!token) return false;

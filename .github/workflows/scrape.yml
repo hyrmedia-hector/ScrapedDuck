@@ -15,21 +15,22 @@ jobs:
             persist-credentials: false
             fetch-depth: 0
 
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 24
 
       - name: Install dependencies
-        run: npm install
+        run: pnpm install --frozen-lockfile
 
       - name: Run scrape.js
-        run: npm run scrape
+        run: pnpm run scrape
 
       - name: Run detailedscrape.js
-        run: npm run detailedscrape
+        run: pnpm run detailedscrape
 
       - name: Run combinedetails.js
-        run: npm run combinedetails
+        run: pnpm run combinedetails
 
       - name: Delete repo files
         run: |
