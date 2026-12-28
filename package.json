@@ -4,6 +4,7 @@
   "description": "Scrape LeekDuck.com for relevant information about Pokemon GO",
   "main": "index.js",
   "scripts": {
+    "test": "node --test test/*.test.js",
     "scrape": "node ./scrape.js",
     "detailedscrape": "node ./detailedscrape.js",
     "combinedetails": "node ./combinedetails.js"

@@ -13,4 +13,9 @@ function fetchJSON(url) {
   });
 }
 
-module.exports = { fetchJSON };
+// combinedetails.js publishes each payload directly under extraData[block].
+function findBackup(events, id, block) {
+  return events.find(e => e.eventID == id)?.extraData?.[block];
+}
+
+module.exports = { fetchJSON, findBackup };
